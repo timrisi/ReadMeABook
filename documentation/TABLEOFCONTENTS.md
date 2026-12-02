@@ -28,6 +28,7 @@
 - **Availability status, plexGuid linking** → [integrations/plex.md](integrations/plex.md)
 
 ## Audiobookshelf Integration
+- **Multiple ABS libraries, destinations, defaults, user access** → [features/multiple-audiobookshelf-libraries.md](features/multiple-audiobookshelf-libraries.md)
 - **ABS API client, library scanning** → `src/lib/services/audiobookshelf/api.ts`
 - **ABS library service** → `src/lib/services/library/AudiobookshelfLibraryService.ts`
 - **Backend mode selection (Plex vs ABS)** → [backend/services/config.md](backend/services/config.md)

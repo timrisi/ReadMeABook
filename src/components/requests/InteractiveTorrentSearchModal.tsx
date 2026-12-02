@@ -56,6 +56,7 @@ interface InteractiveTorrentSearchModalProps {
   searchMode?: 'audiobook' | 'ebook'; // Search mode - defaults to audiobook
   replaceIssueId?: string; // Optional - when set, confirm handler calls replace endpoint instead
   onConfirm?: (torrent: TorrentResult) => Promise<void>; // Optional - overrides default confirm handler
+  libraryId?: string | null;
 }
 
 // Format relative time from publish date
@@ -110,6 +111,7 @@ export function InteractiveTorrentSearchModal({
   searchMode = 'audiobook',
   replaceIssueId,
   onConfirm,
+  libraryId,
 }: InteractiveTorrentSearchModalProps) {
   // Hooks for existing audiobook request flow
   const { searchTorrents: searchByRequestId, isLoading: isSearchingByRequest, error: searchByRequestError } = useInteractiveSearch();
@@ -307,7 +309,8 @@ export function InteractiveTorrentSearchModal({
         await selectTorrent(requestId, confirmTorrent);
       } else {
         if (!fullAudiobook) throw new Error('Audiobook data required to create request');
-        await requestWithTorrent(fullAudiobook, confirmTorrent);
+        if (libraryId === undefined) await requestWithTorrent(fullAudiobook, confirmTorrent);
+        else await requestWithTorrent(fullAudiobook, confirmTorrent, libraryId);
       }
       onSuccess?.();
       setConfirmTorrent(null);

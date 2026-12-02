@@ -15,6 +15,7 @@ import { getAudibleService } from '@/lib/integrations/audible.service';
 import { RMABLogger } from '@/lib/utils/logger';
 import { shouldSkipAutoSearch } from '@/lib/utils/release-date';
 import { seedAsin, getSiblingAsins } from '@/lib/services/works.service';
+import { resolveAudiobookshelfLibrary } from '@/lib/services/audiobookshelf-library-config.service';
 
 const logger = RMABLogger.create('RequestCreator');
 
@@ -31,6 +32,8 @@ export interface CreateRequestOptions {
   skipAutoSearch?: boolean;
   /** When true, skip the per-user ignore list check (used for manual requests) */
   bypassIgnore?: boolean;
+  /** Internal ReadMeABook library mapping ID. Omitted preserves single-library behavior. */
+  audiobookshelfLibraryId?: string | null;
 }
 
 export type CreateRequestResult =
@@ -46,7 +49,7 @@ export async function createRequestForUser(
   audiobook: CreateRequestInput,
   options: CreateRequestOptions = {}
 ): Promise<CreateRequestResult> {
-  const { skipAutoSearch = false, bypassIgnore = false } = options;
+  const { skipAutoSearch = false, bypassIgnore = false, audiobookshelfLibraryId } = options;
 
   // Check for existing active request (downloaded/available) for this ASIN
   const existingActiveRequest = await prisma.request.findFirst({
@@ -233,6 +236,13 @@ export async function createRequestForUser(
     return { success: false, reason: 'user_not_found', message: 'User not found' };
   }
 
+  let selectedLibraryId: string | null = null;
+  const configService = getConfigService();
+  if (typeof configService.getBackendMode === 'function' && await configService.getBackendMode() === 'audiobookshelf') {
+    const selectedLibrary = await resolveAudiobookshelfLibrary(userId, audiobookshelfLibraryId);
+    selectedLibraryId = selectedLibrary.id;
+  }
+
   if (user.role === 'admin') {
     needsApproval = false;
   } else {
@@ -284,6 +294,7 @@ export async function createRequestForUser(
       type: 'audiobook',
       progress: 0,
       releaseDate,
+      audiobookshelfLibraryId: selectedLibraryId,
     },
     include: {
       audiobook: true,

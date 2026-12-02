@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requireAdmin, AuthenticatedRequest } from '@/lib/middleware/auth';
 import { ConfigUpdate } from '@/lib/services/config.service';
 import { RMABLogger } from '@/lib/utils/logger';
+import { prisma } from '@/lib/db';
 
 const logger = RMABLogger.create('API.Admin.Settings.Audiobookshelf');
 
@@ -19,6 +20,7 @@ export async function PUT(request: NextRequest) {
 
         const { getConfigService } = await import('@/lib/services/config.service');
         const configService = getConfigService();
+        const previousLibraryId = typeof configService.get === 'function' ? await configService.get('audiobookshelf.library_id') : null;
 
         // Build updates array, skipping masked values
         const updates: ConfigUpdate[] = [
@@ -38,6 +40,12 @@ export async function PUT(request: NextRequest) {
 
         // Update configuration
         await configService.setMany(updates);
+        if (previousLibraryId && (prisma as any).audiobookshelfLibrary && await prisma.audiobookshelfLibrary.count()) {
+          await prisma.audiobookshelfLibrary.updateMany({
+            where: { absLibraryId: previousLibraryId },
+            data: { absLibraryId: libraryId || previousLibraryId, triggerScanAfterImport: triggerScanAfterImport === true },
+          });
+        }
 
         return NextResponse.json({
           success: true,

@@ -32,6 +32,8 @@ export async function GET(request: NextRequest) {
             lastLoginAt: true,
             autoApproveRequests: true,
             interactiveSearchAccess: true,
+            defaultAudiobookshelfLibraryId: true,
+            allowedAudiobookshelfLibraries: { select: { libraryId: true } },
             downloadAccess: true,
             loginTokenHash: true,
             _count: {

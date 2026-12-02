@@ -214,6 +214,7 @@ export async function replaceAudiobook(
       status: 'downloading',
       type: 'audiobook',
       progress: 0,
+      audiobookshelfLibraryId: existingRequest?.audiobookshelfLibraryId || null,
     },
     include: {
       audiobook: true,

@@ -146,6 +146,26 @@ function stripHtml(html: string): string {
     .trim();
 }
 
+function stripHtmlPreservingParagraphs(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p\s*>/gi, '\n\n')
+    .replace(/<\/div\s*>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_match, code) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function mapCatalogProduct(product: CatalogProduct): AudibleAudiobook {
   const author = product.authors?.map((a) => a.name).join(', ') ?? '';
   const authorAsin = product.authors?.[0]?.asin ?? undefined;
@@ -682,6 +702,15 @@ export class AudibleService {
       );
 
       const data = response.data;
+      const descriptionCandidates = [data.description, data.summary]
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+      const description = descriptionCandidates.reduce<string | undefined>(
+        (longest, value) => !longest || value.length > longest.length ? value : longest,
+        undefined,
+      );
+      const plainTextDescription = description
+        ? stripHtmlPreservingParagraphs(description)
+        : undefined;
 
       const result: AudibleAudiobook = {
         asin,
@@ -689,7 +718,7 @@ export class AudibleService {
         author: data.authors?.map((a: any) => a.name).join(', ') || '',
         authorAsin: data.authors?.[0]?.asin || undefined,
         narrator: data.narrators?.map((n: any) => n.name).join(', ') || '',
-        description: data.description || data.summary || '',
+        description: plainTextDescription,
         coverArtUrl: data.image || '',
         durationMinutes: data.runtimeLengthMin ? parseInt(data.runtimeLengthMin) : undefined,
         releaseDate: data.releaseDate || undefined,

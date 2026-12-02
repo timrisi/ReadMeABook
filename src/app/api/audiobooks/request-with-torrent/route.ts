@@ -13,6 +13,8 @@ import { findPlexMatch } from '@/lib/utils/audiobook-matcher';
 import { getAudibleService } from '@/lib/integrations/audible.service';
 import { z } from 'zod';
 import { RMABLogger } from '@/lib/utils/logger';
+import { resolveAudiobookshelfLibrary } from '@/lib/services/audiobookshelf-library-config.service';
+import { getConfigService } from '@/lib/services/config.service';
 
 const logger = RMABLogger.create('API.RequestWithTorrent');
 
@@ -45,6 +47,7 @@ const RequestWithTorrentSchema = z.object({
     hasChapters: z.boolean().optional(),
     protocol: z.enum(['torrent', 'usenet']).optional(), // Protocol from Prowlarr API
   }),
+  libraryId: z.string().uuid().nullable().optional(),
 });
 
 /**
@@ -62,7 +65,10 @@ export async function POST(request: NextRequest) {
       }
 
       const body = await req.json();
-      const { audiobook, torrent } = RequestWithTorrentSchema.parse(body);
+      const { audiobook, torrent, libraryId } = RequestWithTorrentSchema.parse(body);
+      const selectedLibrary = await getConfigService().getBackendMode() === 'audiobookshelf'
+        ? await resolveAudiobookshelfLibrary(req.user.id, libraryId)
+        : null;
 
       // First check: Is there an existing audiobook request in 'downloaded' or 'available' status?
       // This catches the gap where files are organized but Plex hasn't scanned yet
@@ -271,6 +277,7 @@ export async function POST(request: NextRequest) {
             type: 'audiobook', // Explicit type for user-created requests
             progress: 0,
             selectedTorrent: torrent as any, // Store the selected torrent for later
+            audiobookshelfLibraryId: selectedLibrary?.id || null,
           },
           include: {
             audiobook: true,
@@ -312,6 +319,7 @@ export async function POST(request: NextRequest) {
             status: 'downloading',
             type: 'audiobook', // Explicit type for user-created requests
             progress: 0,
+            audiobookshelfLibraryId: selectedLibrary?.id || null,
           },
           include: {
             audiobook: true,

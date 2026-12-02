@@ -19,6 +19,7 @@ PostgreSQL database storing users, audiobooks, requests, downloads, configuratio
     - `null` = Use global setting (Configuration.auto_approve_requests)
     - `true` = Always auto-approve this user's requests
     - `false` = Always require admin approval for this user's requests
+- `default_audiobookshelf_library_id` (FK, nullable) - Per-user ABS destination default
 - **BookDate per-user preferences:**
   - `bookdate_library_scope` ('full'|'rated', default 'full') - Library scope for recommendations
   - `bookdate_custom_prompt` (text, optional, max 1000 chars) - Custom preferences for AI
@@ -69,10 +70,20 @@ PostgreSQL database storing users, audiobooks, requests, downloads, configuratio
   - **awaiting_release** - Book has a future release date; auto-search skipped until release (admin toggle controls behavior)
 - `release_date` (Date, nullable) - Book release date snapshot from Audnexus at request creation; used by skip-unreleased-auto-search gate
 - `progress` (0-100), `priority`, `error_message`
+- `audiobookshelf_library_id` (FK, nullable) - Request-time ABS destination; legacy null uses the configured default
 - `search_attempts`, `download_attempts`, `import_attempts`, `max_import_retries` (default 5)
 - `last_search_at`, `last_import_at`, `created_at`, `updated_at`, `completed_at`
 - Unique: `(user_id, audiobook_id)`
 - Indexes: `user_id`, `audiobook_id`, `status`, `created_at DESC`
+
+### Audiobookshelf_Libraries
+- `id`, `display_name`, `abs_library_id` (unique), `destination_path`
+- `is_default`, `enabled`, `trigger_scan_after_import`, timestamps
+- Created only when optional multi-library support is configured; otherwise the legacy configuration remains implicit
+
+### User_Audiobookshelf_Libraries
+- Composite PK: `(user_id, library_id)`
+- No rows for a user means unrestricted access; explicit rows restrict selectable destinations
 
 ### Download_History
 - `id` (UUID PK), `request_id` (FK), `indexer_name`, `torrent_name`, `torrent_hash`

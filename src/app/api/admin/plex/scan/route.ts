@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requireAdmin } from '@/lib/middleware/auth';
-import { processScanPlex } from '@/lib/processors/scan-plex.processor';
+import { processConfiguredLibraryScans } from '@/lib/processors/scan-plex.processor';
 import { RMABLogger } from '@/lib/utils/logger';
 
 const logger = RMABLogger.create('API.Admin.Plex.Scan');
@@ -19,8 +19,8 @@ export async function POST(request: NextRequest) {
   return requireAuth(request, async (req) => {
     return requireAdmin(req, async () => {
       try {
-        // Trigger scan with empty payload (will use configured library ID)
-        const result = await processScanPlex({
+        // Audiobookshelf scans every enabled mapping; Plex keeps its configured library.
+        const result = await processConfiguredLibraryScans({
           libraryId: undefined,
           partial: false,
         });

@@ -1,6 +1,6 @@
 # CLAUDE.md - Project Standards & Workflow
 
-**Critical:** This document defines AI-optimized documentation standards and development workflow. **NEVER PERFORM COMMITS ON THE REPOSITORY.**
+**Critical:** This document defines AI-optimized documentation standards and development workflow.
 
 **ALWAYS DO:** When you feel work is complete, you MUST verify BOTH of the following pass before reporting the work as ready to test:
 1. `docker compose build readmeabook` — must succeed with no errors.

@@ -12,6 +12,39 @@ import { getLibraryService } from '../services/library';
 import { getConfigService } from '../services/config.service';
 import { getThumbnailCacheService } from '../services/thumbnail-cache.service';
 import { RMABLogger } from '../utils/logger';
+import { listConfiguredAudiobookshelfLibraries } from '../services/audiobookshelf-library-config.service';
+
+/**
+ * Run a full scan for every enabled Audiobookshelf library. Plex and explicit
+ * library scans retain the legacy single-library behavior.
+ */
+export async function processConfiguredLibraryScans(payload: ScanPlexPayload): Promise<any> {
+  const backendMode = await getConfigService().getBackendMode();
+  if (backendMode !== 'audiobookshelf' || payload.libraryId) {
+    return processScanPlex(payload);
+  }
+
+  const libraries = (await listConfiguredAudiobookshelfLibraries()).filter(library => library.enabled);
+  if (libraries.length <= 1) {
+    return processScanPlex(payload);
+  }
+
+  const scans = [];
+  for (const library of libraries) {
+    scans.push(await processScanPlex({ ...payload, libraryId: library.absLibraryId }));
+  }
+
+  return {
+    success: scans.every(scan => scan.success),
+    message: `Scanned ${scans.length} Audiobookshelf libraries`,
+    backendMode,
+    libraryCount: scans.length,
+    totalScanned: scans.reduce((total, scan) => total + (scan.totalScanned || 0), 0),
+    newCount: scans.reduce((total, scan) => total + (scan.newCount || 0), 0),
+    updatedCount: scans.reduce((total, scan) => total + (scan.updatedCount || 0), 0),
+    scans,
+  };
+}
 
 /**
  * Process library scan job

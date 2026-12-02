@@ -1324,6 +1324,24 @@ describe('AudibleService', () => {
       expect(apiClientMock.get).not.toHaveBeenCalled();
     });
 
+    it('uses the complete Audnexus summary when description only contains the first paragraph', async () => {
+      axiosMock.get.mockResolvedValueOnce({
+        data: {
+          title: 'Audnexus Book',
+          authors: [{ name: 'Author A' }],
+          description: 'First paragraph.',
+          summary: '<p>First paragraph.</p> <p>Second paragraph with <i>the rest</i> of the summary &amp; details.</p>',
+        },
+      });
+
+      const service = new AudibleService();
+      const details = await service.getAudiobookDetails('B000AAAAAA');
+
+      expect(details?.description).toBe(
+        'First paragraph.\n\nSecond paragraph with the rest of the summary & details.',
+      );
+    });
+
     it('falls back to the catalog API when Audnexus returns 404', async () => {
       axiosMock.get.mockRejectedValueOnce({ response: { status: 404 }, message: 'Not found' });
 

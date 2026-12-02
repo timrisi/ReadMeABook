@@ -17,6 +17,7 @@ import { fixEpubForKindle, cleanupFixedEpub } from '../utils/epub-fixer';
 import { removeEmptyParentDirectories } from '../utils/cleanup-helpers';
 import { getAudibleService } from '../integrations/audible.service';
 import { addAutoBlock } from '../services/blocklist.service';
+import { resolveRequestAudiobookshelfLibrary } from '../services/audiobookshelf-library-config.service';
 
 /**
  * Process organize files job
@@ -177,8 +178,15 @@ export async function processOrganizeFiles(payload: OrganizeFilesPayload): Promi
 
     logger.info(`Final metadata for path organization: year=${year || 'null'}, narrator=${narrator || 'null'}, series=${series || 'null'}, seriesPart=${seriesPart || 'null'}`);
 
-    // Get file organizer (reads media_dir from database config)
-    const organizer = await getFileOrganizer();
+    const configService = getConfigService();
+    const backendMode = await configService.getBackendMode();
+    const targetAbsLibrary = backendMode === 'audiobookshelf'
+      ? await resolveRequestAudiobookshelfLibrary(requestId, request)
+      : null;
+
+    // Single-library installs continue to resolve to media_dir. Multi-library
+    // requests use the immutable destination selected on the request.
+    const organizer = await getFileOrganizer(targetAbsLibrary?.destinationPath);
 
     // Read path template from configuration
     const templateConfig = await prisma.configuration.findUnique({
@@ -291,14 +299,9 @@ export async function processOrganizeFiles(payload: OrganizeFilesPayload): Promi
     await createEbookRequestIfEnabled(requestId, audiobook, request.userId, result.targetPath, logger);
 
     // Trigger filesystem scan if enabled (Plex or Audiobookshelf)
-    const configService = getConfigService();
-    const backendMode = await configService.getBackendMode();
-
-    const configKey = backendMode === 'audiobookshelf'
-      ? 'audiobookshelf.trigger_scan_after_import'
-      : 'plex.trigger_scan_after_import';
-
-    const scanEnabled = await configService.get(configKey);
+    const scanEnabled = backendMode === 'audiobookshelf'
+      ? String(targetAbsLibrary?.triggerScanAfterImport === true)
+      : await configService.get('plex.trigger_scan_after_import');
 
     if (scanEnabled === 'true') {
       try {
@@ -307,7 +310,7 @@ export async function processOrganizeFiles(payload: OrganizeFilesPayload): Promi
 
         // Get configured library ID (backend-specific config)
         const libraryId = backendMode === 'audiobookshelf'
-          ? await configService.get('audiobookshelf.library_id')
+          ? targetAbsLibrary?.absLibraryId
           : await configService.get('plex_audiobook_library_id');
 
         if (!libraryId) {

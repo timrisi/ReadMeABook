@@ -9,6 +9,7 @@ import { prisma } from '../db';
 import { RMABLogger } from '../utils/logger';
 import { getLibraryService } from '../services/library';
 import { getThumbnailCacheService } from '../services/thumbnail-cache.service';
+import { listConfiguredAudiobookshelfLibraries } from '../services/audiobookshelf-library-config.service';
 
 export interface PlexRecentlyAddedPayload {
   jobId?: string;
@@ -71,15 +72,20 @@ export async function processPlexRecentlyAddedCheck(payload: PlexRecentlyAddedPa
 
   try {
     // Get configured library ID
-    const libraryId = backendMode === 'audiobookshelf'
-      ? await configService.get('audiobookshelf.library_id')
-      : await configService.get('plex_audiobook_library_id');
+    const libraryIds = backendMode === 'audiobookshelf'
+      ? (await listConfiguredAudiobookshelfLibraries()).filter(library => library.enabled).map(library => library.absLibraryId)
+      : [await configService.get('plex_audiobook_library_id')].filter(Boolean) as string[];
 
     // Get cover caching parameters (needed for thumbnail caching)
     const coverCachingParams = await (libraryService as any).getCoverCachingParams();
 
     // Fetch top 10 recently added items using abstraction layer
-    const recentItems = await libraryService.getRecentlyAdded(libraryId!, 10);
+    const recentByLibrary = await Promise.all(libraryIds.map(async libraryId => ({
+      libraryId,
+      items: await libraryService.getRecentlyAdded(libraryId, 10),
+    })));
+    const recentItems = recentByLibrary.flatMap(group => group.items);
+    const itemLibraryIds = new Map(recentByLibrary.flatMap(group => group.items.map(item => [item.externalId, group.libraryId] as const)));
 
     logger.info(`Found ${recentItems.length} recently added items`);
 
@@ -93,6 +99,7 @@ export async function processPlexRecentlyAddedCheck(payload: PlexRecentlyAddedPa
     let matchedDownloads = 0;
 
     for (const item of recentItems) {
+      const libraryId = itemLibraryIds.get(item.externalId)!;
       const existing = await prisma.plexLibrary.findUnique({
         where: { plexGuid: item.externalId },
       });
@@ -111,7 +118,7 @@ export async function processPlexRecentlyAddedCheck(payload: PlexRecentlyAddedPa
             asin: item.asin,  // Store ASIN from library backend
             isbn: item.isbn,  // Store ISBN from library backend
             thumbUrl: item.coverUrl,
-            plexLibraryId: libraryId!,
+            plexLibraryId: libraryId,
             addedAt: item.addedAt,
             lastScannedAt: new Date(),
           },

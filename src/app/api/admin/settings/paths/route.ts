@@ -53,6 +53,9 @@ export async function PUT(request: NextRequest) {
           update: { value: downloadDir },
           create: { key: 'download_dir', value: downloadDir },
         });
+        const pathConfigService = getConfigService();
+        const primaryAbsId = typeof pathConfigService.get === 'function' ? await pathConfigService.get('audiobookshelf.library_id') : null;
+        if (primaryAbsId && (prisma as any).audiobookshelfLibrary) await prisma.audiobookshelfLibrary.updateMany({ where: { absLibraryId: primaryAbsId }, data: { destinationPath: mediaDir } });
 
         await prisma.configuration.upsert({
           where: { key: 'media_dir' },

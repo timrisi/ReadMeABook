@@ -25,6 +25,7 @@ const CreateRequestSchema = z.object({
     releaseDate: z.string().optional(),
     rating: z.number().nullable().optional(),
   }),
+  libraryId: z.string().uuid().nullable().optional(),
 });
 
 /**
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
       }
 
       const body = await req.json();
-      const { audiobook } = CreateRequestSchema.parse(body);
+      const { audiobook, libraryId } = CreateRequestSchema.parse(body);
 
       const skipAutoSearch = req.nextUrl.searchParams.get('skipAutoSearch') === 'true';
 
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
         narrator: audiobook.narrator,
         description: audiobook.description,
         coverArtUrl: audiobook.coverArtUrl,
-      }, { skipAutoSearch, bypassIgnore: true });
+      }, { skipAutoSearch, bypassIgnore: true, audiobookshelfLibraryId: libraryId });
 
       if (!result.success) {
         const statusMap: Record<string, { error: string; status: number }> = {

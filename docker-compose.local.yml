@@ -17,6 +17,11 @@ services:
       # Downloads and media directories
       - ./downloads:/downloads
       - ./media:/media
+      # Optional multi-library mounts. The single /media mount above remains the default.
+      # - /path/to/general:/media/general
+      # - /path/to/kids:/media/kids
+      # - /path/to/romance:/media/romance
+      # - /path/to/zeke:/media/zeke
 
       # PostgreSQL data persistence
       - ./pgdata:/var/lib/postgresql/data

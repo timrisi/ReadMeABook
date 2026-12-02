@@ -18,6 +18,8 @@ interface UserPermissionsUser {
   interactiveSearchAccess: boolean | null;
   downloadAccess: boolean | null;
   hasLoginToken: boolean;
+  defaultAudiobookshelfLibraryId: string | null;
+  allowedAudiobookshelfLibraries: { libraryId: string }[];
 }
 
 interface UserPermissionsModalProps {
@@ -32,6 +34,8 @@ interface UserPermissionsModalProps {
   onToggleInteractiveSearch: (user: UserPermissionsUser, newValue: boolean) => void;
   onToggleDownloadAccess: (user: UserPermissionsUser, newValue: boolean) => void;
   onToggleToken: (user: UserPermissionsUser, newValue: boolean) => void;
+  libraries?: { id: string; displayName: string }[];
+  onLibrariesChange?: (user: UserPermissionsUser, allowedIds: string[], defaultId: string | null) => void;
 }
 
 interface PermissionToggleProps {
@@ -172,6 +176,8 @@ export function UserPermissionsModal({
   onToggleInteractiveSearch,
   onToggleDownloadAccess,
   onToggleToken,
+  libraries = [],
+  onLibrariesChange,
 }: UserPermissionsModalProps) {
   if (!user) return null;
 
@@ -287,6 +293,23 @@ export function UserPermissionsModal({
                 generatedToken={generatedToken}
                 onToggle={() => onToggleToken(user, !(user.hasLoginToken || generatedToken !== null))}
             />
+            {libraries.length > 1 && !isAdmin && onLibrariesChange && (
+              <div className="p-3 border border-gray-200 dark:border-gray-700 rounded-lg space-y-3">
+                <div><div className="text-sm font-medium">Audiobookshelf libraries</div><p className="text-xs text-gray-500">No checked restrictions means access to all libraries.</p></div>
+                {libraries.map(library => {
+                  const allowed = user.allowedAudiobookshelfLibraries.map(row => row.libraryId);
+                  return <label key={library.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allowed.includes(library.id)} onChange={event => {
+                    const next = event.target.checked ? [...allowed, library.id] : allowed.filter(id => id !== library.id);
+                    const nextDefault = user.defaultAudiobookshelfLibraryId && next.includes(user.defaultAudiobookshelfLibraryId) ? user.defaultAudiobookshelfLibraryId : null;
+                    onLibrariesChange(user, next, nextDefault);
+                  }} />{library.displayName}</label>;
+                })}
+                <select value={user.defaultAudiobookshelfLibraryId || ''} onChange={event => onLibrariesChange(user, user.allowedAudiobookshelfLibraries.map(row => row.libraryId), event.target.value || null)} className="w-full px-2 py-1.5 border rounded dark:bg-gray-800 dark:border-gray-600 text-sm">
+                  <option value="">Use global default</option>
+                  {libraries.filter(library => user.allowedAudiobookshelfLibraries.length === 0 || user.allowedAudiobookshelfLibraries.some(row => row.libraryId === library.id)).map(library => <option key={library.id} value={library.id}>{library.displayName}</option>)}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -494,7 +494,14 @@ export class SchedulerService {
         throw new Error(errorMsg);
       }
 
-      libraryId = job.payload?.libraryId || absConfig['audiobookshelf.library_id'];
+      if (!job.payload?.libraryId) {
+        const { listConfiguredAudiobookshelfLibraries } = await import('./audiobookshelf-library-config.service');
+        const libraries = (await listConfiguredAudiobookshelfLibraries()).filter(item => item.enabled);
+        const jobs = await Promise.all(libraries.map(item => this.jobQueue.addPlexScanJob(item.absLibraryId, job.payload?.partial, job.payload?.path)));
+        logger.info(`Triggered ${jobs.length} Audiobookshelf library scans`);
+        return jobs[0];
+      }
+      libraryId = job.payload.libraryId;
     } else {
       const plexConfig = await configService.getMany([
         'plex_url',

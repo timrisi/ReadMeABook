@@ -30,6 +30,8 @@ interface User {
   interactiveSearchAccess: boolean | null;
   downloadAccess: boolean | null;
   hasLoginToken: boolean;
+  defaultAudiobookshelfLibraryId: string | null;
+  allowedAudiobookshelfLibraries: { libraryId: string }[];
   _count: {
     requests: number;
   };
@@ -183,6 +185,7 @@ function UserActionsCell({ user, onEdit, onDelete }: { user: User; onEdit: (u: U
 
 function AdminUsersPageContent() {
   const { data, error, mutate } = useSWR('/api/admin/users', authenticatedFetcher);
+  const { data: libraryData } = useSWR('/api/admin/settings/audiobookshelf/configured-libraries', authenticatedFetcher);
   const { data: pendingData, error: pendingError, mutate: mutatePending } = useSWR(
     '/api/admin/users/pending',
     authenticatedFetcher
@@ -1008,6 +1011,14 @@ function AdminUsersPageContent() {
           }}
           onToggleToken={(user, newValue) => {
             handleToggleToken(user, newValue);
+          }}
+          libraries={(libraryData?.libraries || []).filter((library: any) => library.id)}
+          onLibrariesChange={async (user, allowedIds, defaultId) => {
+            try {
+              await fetchJSON(`/api/admin/users/${user.id}`, { method: 'PUT', body: JSON.stringify({ role: user.role, allowedAudiobookshelfLibraryIds: allowedIds, defaultAudiobookshelfLibraryId: defaultId }) });
+              await mutate();
+              toast.success(`Library access updated for ${user.plexUsername}`);
+            } catch (error) { toast.error(error instanceof Error ? error.message : 'Failed to update library access'); }
           }}
         />
       </div>

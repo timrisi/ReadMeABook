@@ -120,7 +120,7 @@ All-in-one Docker image for simple deployment. PostgreSQL + Redis + App in singl
 
 **Build process:**
 1. `ffmpeg` stage: pinned `mwader/static-ffmpeg` index digest (platform variant auto-selected)
-2. `base`: apt install (postgres, redis, supervisor, ...), `COPY --from=ffmpeg` ffmpeg/ffprobe → `/usr/local/bin`, versions.json → `/usr/local/share/ffmpeg/`, ffmpeg guard (failure meanings below)
+2. `base`: create the PostgreSQL and Redis accounts with the shipped IDs before installing their packages, install runtime packages, copy the ffmpeg binaries and version manifest, then run the ffmpeg guard
 3. `builder`: install all dependencies, generate Prisma client, build Next.js (standalone); `prisma-cli` builds in parallel
 4. `runtime`: copy artifacts (table above), create directories, copy supervisord.conf + scripts, runtime guard
 

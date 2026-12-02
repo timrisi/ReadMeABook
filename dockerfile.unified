@@ -27,6 +27,13 @@ RUN apt-get update && apt-get install -y curl gnupg && \
     curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /etc/apt/keyrings/postgresql.gpg && \
     echo "deb [signed-by=/etc/apt/keyrings/postgresql.gpg] http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/postgresql.list
 
+# Keep the shipped service IDs stable for existing volumes and LXC mappings.
+# Create the accounts before apt can assign different IDs in its package scripts.
+RUN groupadd --system --gid 106 postgres && \
+    useradd --system --uid 102 --gid postgres --home-dir /var/lib/postgresql --shell /bin/bash postgres && \
+    groupadd --system --gid 105 redis && \
+    useradd --system --uid 101 --gid redis --home-dir /var/lib/redis --shell /usr/sbin/nologin redis
+
 # Install PostgreSQL, Redis, supervisord, and gosu (for reliable user switching)
 RUN apt-get update && apt-get install -y \
     postgresql-16 \

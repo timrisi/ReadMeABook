@@ -39,6 +39,7 @@ interface PendingApprovalRequest {
   createdAt: string;
   type: 'audiobook' | 'ebook';
   selectedTorrent: SelectedTorrentData | null;
+  audiobookshelfLibraryId: string | null;
   audiobook: {
     title: string;
     author: string;
@@ -121,6 +122,8 @@ function PendingApprovalSection({ requests }: { requests: PendingApprovalRequest
   const [searchModalRequestId, setSearchModalRequestId] = useState<string | null>(null);
   const [detailsAsin, setDetailsAsin] = useState<string | null>(null);
   const [detailsRequestId, setDetailsRequestId] = useState<string | null>(null);
+  const { data: configuredLibraryData } = useSWR('/api/admin/settings/audiobookshelf/configured-libraries', authenticatedFetcher);
+  const configuredLibraries = (configuredLibraryData?.libraries || []).filter((library: any) => library.id);
 
   const searchModalRequest = searchModalRequestId
     ? requests.find((r) => r.id === searchModalRequestId)
@@ -248,6 +251,16 @@ function PendingApprovalSection({ requests }: { requests: PendingApprovalRequest
 
               {/* Card Content */}
               <div className="p-4">
+                {configuredLibraries.length > 1 && request.type === 'audiobook' && (
+                  <label className="block mb-3 text-xs text-gray-500">Destination library
+                    <select value={request.audiobookshelfLibraryId || configuredLibraries.find((library: any) => library.isDefault)?.id || ''} onChange={async event => {
+                      await fetchJSON(`/api/admin/requests/${request.id}/library`, { method: 'PATCH', body: JSON.stringify({ libraryId: event.target.value }) });
+                      await mutate('/api/admin/requests/pending-approval');
+                    }} className="mt-1 w-full px-2 py-1.5 border rounded dark:bg-gray-800 dark:border-gray-600 text-sm">
+                      {configuredLibraries.map((library: any) => <option key={library.id} value={library.id}>{library.displayName}</option>)}
+                    </select>
+                  </label>
+                )}
                 <div className="flex gap-3">
                   {/* Cover Image */}
                   <div className="flex-shrink-0">

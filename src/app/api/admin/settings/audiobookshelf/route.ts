@@ -12,6 +12,7 @@ import { savedAudiobookshelfCredential } from '@/lib/services/saved-credentials.
 import { readJsonBody } from '@/lib/utils/request-body';
 import { REQUESTER_TAG_SETTING_KEY } from '@/lib/constants/requester-tags';
 import { EXPLICIT_MARK_SETTING_KEY } from '@/lib/constants/explicit-mark';
+import { prisma } from '@/lib/db';
 
 const logger = RMABLogger.create('API.Admin.Settings.Audiobookshelf');
 
@@ -31,6 +32,7 @@ export async function PUT(request: NextRequest) {
 
         const { getConfigService } = await import('@/lib/services/config.service');
         const configService = getConfigService();
+        const previousLibraryId = typeof configService.get === 'function' ? await configService.get('audiobookshelf.library_id') : null;
 
         // Clearing both fields disconnects Audiobookshelf (URL and token removed together)
         const disconnect = !serverUrl && !apiToken;
@@ -85,6 +87,12 @@ export async function PUT(request: NextRequest) {
 
         // Update configuration
         await configService.setMany(updates);
+        if (previousLibraryId && (prisma as any).audiobookshelfLibrary && await prisma.audiobookshelfLibrary.count()) {
+          await prisma.audiobookshelfLibrary.updateMany({
+            where: { absLibraryId: previousLibraryId },
+            data: { absLibraryId: libraryId || previousLibraryId, triggerScanAfterImport: triggerScanAfterImport === true },
+          });
+        }
 
         if (startBackfill) {
           try {

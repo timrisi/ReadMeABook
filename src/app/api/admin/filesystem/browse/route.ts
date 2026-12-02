@@ -27,13 +27,14 @@ interface DirectoryEntry {
  */
 const BOOKDROP_PATH = '/bookdrop';
 
-async function getAllowedRoots(): Promise<{ downloadDir: string | null; mediaDir: string | null; bookdropExists: boolean }> {
+async function getAllowedRoots(): Promise<{ downloadDir: string | null; mediaDir: string | null; libraryDirs: { name: string; path: string }[]; bookdropExists: boolean }> {
   const downloadDirConfig = await prisma.configuration.findUnique({
     where: { key: 'download_dir' },
   });
   const mediaDirConfig = await prisma.configuration.findUnique({
     where: { key: 'media_dir' },
   });
+  const libraryDirs = await prisma.audiobookshelfLibrary.findMany({ where: { enabled: true }, select: { displayName: true, destinationPath: true } });
 
   let bookdropExists = false;
   try {
@@ -47,6 +48,7 @@ async function getAllowedRoots(): Promise<{ downloadDir: string | null; mediaDir
   return {
     downloadDir: downloadDirConfig?.value || null,
     mediaDir: mediaDirConfig?.value || null,
+    libraryDirs: libraryDirs.map(library => ({ name: library.displayName, path: library.destinationPath })),
     bookdropExists,
   };
 }
@@ -67,7 +69,7 @@ export async function GET(request: NextRequest) {
         const pathModule = await import('path');
         const fs = await import('fs/promises');
 
-        const { downloadDir, mediaDir, bookdropExists } = await getAllowedRoots();
+        const { downloadDir, mediaDir, libraryDirs, bookdropExists } = await getAllowedRoots();
         const requestedPath = request.nextUrl.searchParams.get('path');
         const type = request.nextUrl.searchParams.get('type') ?? 'audiobook';
         if (type !== 'audiobook' && type !== 'ebook') {
@@ -82,6 +84,9 @@ export async function GET(request: NextRequest) {
           }
           if (mediaDir) {
             roots.push({ name: 'Media Library', path: mediaDir, icon: 'library' });
+          }
+          for (const library of libraryDirs) {
+            if (library.path !== mediaDir) roots.push({ name: library.name, path: library.path, icon: 'library' });
           }
           if (bookdropExists) {
             roots.push({ name: 'Book Drop', path: BOOKDROP_PATH, icon: 'bookdrop' });
@@ -105,6 +110,7 @@ export async function GET(request: NextRequest) {
         const allowedRoots: string[] = [];
         if (downloadDir) allowedRoots.push(pathModule.resolve(downloadDir).replace(/\\/g, '/'));
         if (mediaDir) allowedRoots.push(pathModule.resolve(mediaDir).replace(/\\/g, '/'));
+        for (const library of libraryDirs) allowedRoots.push(pathModule.resolve(library.path).replace(/\\/g, '/'));
         if (bookdropExists) allowedRoots.push(pathModule.resolve(BOOKDROP_PATH).replace(/\\/g, '/'));
 
         if (!isPathAllowed(normalizedPath, allowedRoots)) {

@@ -176,7 +176,7 @@ export function useCreateRequest() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const createRequest = async (audiobook: Audiobook, options?: { skipAutoSearch?: boolean; explicit?: boolean }) => {
+  const createRequest = async (audiobook: Audiobook, options?: { skipAutoSearch?: boolean; explicit?: boolean; libraryId?: string | null }) => {
     if (!accessToken) {
       throw new Error('Not authenticated');
     }
@@ -191,7 +191,7 @@ export function useCreateRequest() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ audiobook, ...(options?.explicit ? { explicit: true } : {}) }),
+        body: JSON.stringify({ audiobook, libraryId: options?.libraryId, ...(options?.explicit ? { explicit: true } : {}) }),
       });
 
       const data = await response.json();
@@ -448,7 +448,7 @@ export function useRequestWithTorrent() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const requestWithTorrent = async (audiobook: Audiobook, torrent: any, options?: { explicit?: boolean }) => {
+  const requestWithTorrent = async (audiobook: Audiobook, torrent: any, options?: { explicit?: boolean; libraryId?: string | null }) => {
     if (!accessToken) {
       throw new Error('Not authenticated');
     }
@@ -462,7 +462,7 @@ export function useRequestWithTorrent() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ audiobook, torrent, ...(options?.explicit ? { explicit: true } : {}) }),
+        body: JSON.stringify({ audiobook, libraryId: options?.libraryId, torrent, ...(options?.explicit ? { explicit: true } : {}) }),
       });
 
       const data = await response.json();

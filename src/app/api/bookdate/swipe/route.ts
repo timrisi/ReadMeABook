@@ -12,6 +12,7 @@ import { RMABLogger } from '@/lib/utils/logger';
 import { shouldSkipAutoSearch } from '@/lib/utils/release-date';
 import { findPlexMatch } from '@/lib/utils/audiobook-matcher';
 import { readJsonBody } from '@/lib/utils/request-body';
+import { resolveAudiobookshelfLibrary } from '@/lib/services/audiobookshelf-library-config.service';
 
 const logger = RMABLogger.create('API.BookDateSwipe');
 
@@ -257,6 +258,10 @@ async function handler(req: AuthenticatedRequest) {
             initialStatus = 'pending';
           }
 
+          const bookDateConfig = getConfigService();
+          const selectedLibrary = typeof bookDateConfig.getBackendMode === 'function' && await bookDateConfig.getBackendMode() === 'audiobookshelf'
+            ? await resolveAudiobookshelfLibrary(userId)
+            : null;
           const newRequest = await prisma.request.create({
             data: {
               userId,
@@ -265,6 +270,7 @@ async function handler(req: AuthenticatedRequest) {
               type: 'audiobook', // Explicit type for user-created requests
               priority: 0,
               releaseDate,
+              audiobookshelfLibraryId: selectedLibrary?.id || null,
             },
           });
 

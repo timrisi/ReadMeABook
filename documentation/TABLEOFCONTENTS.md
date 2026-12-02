@@ -35,6 +35,7 @@
 - **Availability status, plexGuid linking** → [integrations/plex.md](integrations/plex.md)
 
 ## Audiobookshelf Integration
+- **Multiple ABS libraries, destinations, defaults, user access** → [features/multiple-audiobookshelf-libraries.md](features/multiple-audiobookshelf-libraries.md)
 - **ABS API client, library scanning** → `src/lib/services/audiobookshelf/api.ts`
 - **ABS library service** → `src/lib/services/library/AudiobookshelfLibraryService.ts`
 - **ABS connection test, fetch failure reasons (#221)** → [setup-wizard.md](setup-wizard.md) (API Endpoints, Fixed Issues 8)

@@ -30,6 +30,7 @@ import { ExplicitCheckbox } from '@/components/requests/ExplicitCheckbox';
 import { useExplicitMarkEnabled, useSetExplicit } from '@/lib/hooks/useExplicitMark';
 import { useLibraryEdition } from '@/lib/hooks/useLibraryEdition';
 import { RequestedEditionLine } from '@/components/audiobooks/RequestedEditionLine';
+import { LibrarySelectorModal, useRequestLibraries } from './LibrarySelectorModal';
 
 interface AudiobookDetailsModalProps {
   asin: string;
@@ -118,6 +119,10 @@ export function AudiobookDetailsModal({
   const shownAsin = library.libraryBook ? library.libraryAsin ?? asin : asin;
   const isLoading = isLoadingRequested || library.isLoading;
   const { createRequest, isLoading: isRequesting } = useCreateRequest();
+  const { libraries: requestLibraries, defaultLibraryId, multiple: hasMultipleLibraries } = useRequestLibraries();
+  const [showLibrarySelector, setShowLibrarySelector] = useState(false);
+  const [librarySelectorAction, setLibrarySelectorAction] = useState<'request' | 'search'>('request');
+  const [selectedRequestLibraryId, setSelectedRequestLibraryId] = useState<string | null>(null);
   const { ebookStatus, revalidate: revalidateEbookStatus } = useEbookStatus(isOpen && isAvailable ? asin : null);
   const { downloadAvailable, requestId: downloadRequestId } = useDownloadStatus(isOpen ? asin : null);
   const { fetchEbook, isLoading: isFetchingEbook } = useFetchEbookByAsin();
@@ -203,6 +208,16 @@ export function AudiobookDetailsModal({
     setTimeout(() => setShowToast(false), 3000);
   };
 
+  const submitRequest = async (libraryId?: string | null) => {
+    if (!audiobook) return;
+    await createRequest(audiobook, { libraryId, explicit: sendExplicit });
+    setLocalRequestStatus('pending');
+    onStatusChange?.('pending');
+    showNotification('Request created!');
+    setTimeout(onClose, 1500);
+    onRequestSuccess?.();
+  };
+
   const handleRequest = async () => {
     if (!user || !audiobook) {
       showNotification('Please log in to request audiobooks', 'error');
@@ -210,12 +225,8 @@ export function AudiobookDetailsModal({
     }
 
     try {
-      await createRequest(audiobook, { explicit: sendExplicit });
-      setLocalRequestStatus('pending');
-      onStatusChange?.('pending');
-      showNotification('Request created!');
-      setTimeout(onClose, 1500);
-      onRequestSuccess?.();
+      if (hasMultipleLibraries) { setLibrarySelectorAction('request'); setShowLibrarySelector(true); return; }
+      await submitRequest();
     } catch (err) {
       showNotification(err instanceof Error ? err.message : 'Failed to create request', 'error');
     }
@@ -224,6 +235,11 @@ export function AudiobookDetailsModal({
   const handleInteractiveSearch = () => {
     if (!user || !audiobook) {
       showNotification('Please log in to request audiobooks', 'error');
+      return;
+    }
+    if (!isEbookRequest && !requestId && hasMultipleLibraries && !selectedRequestLibraryId) {
+      setLibrarySelectorAction('search');
+      setShowLibrarySelector(true);
       return;
     }
     // An ebook request searches ebook sources (for that request when advanceable, else by ASIN)
@@ -881,6 +897,7 @@ export function AudiobookDetailsModal({
             fullAudiobook={audiobook}
             explicit={sendExplicit}
             beforeSelect={markBeforeAdvance}
+            libraryId={selectedRequestLibraryId || defaultLibraryId}
           />
         </div>,
         document.body
@@ -948,6 +965,11 @@ export function AudiobookDetailsModal({
           requestId={isEbookRequest ? requestId ?? undefined : undefined}
         />
       )}
+      <LibrarySelectorModal isOpen={showLibrarySelector} onClose={() => setShowLibrarySelector(false)} libraries={requestLibraries} defaultLibraryId={defaultLibraryId} onSelect={async libraryId => {
+        setSelectedRequestLibraryId(libraryId);
+        if (librarySelectorAction === 'search') setShowInteractiveSearch(true);
+        else await submitRequest(libraryId);
+      }} />
     </>
   );
 }

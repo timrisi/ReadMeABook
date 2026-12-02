@@ -729,6 +729,15 @@ export class AudibleService {
       );
 
       const data = response.data;
+      const descriptionCandidates = [data.description, data.summary]
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+      const description = descriptionCandidates.reduce<string | undefined>(
+        (longest, value) => !longest || value.length > longest.length ? value : longest,
+        undefined,
+      );
+      const plainTextDescription = description
+        ? stripHtml(description)
+        : undefined;
 
       const result: AudibleAudiobook = {
         asin,
@@ -737,10 +746,7 @@ export class AudibleService {
         author: data.authors?.map((a: any) => a.name).join(', ') || '',
         authorAsin: data.authors?.[0]?.asin || undefined,
         narrator: data.narrators?.map((n: any) => n.name).join(', ') || '',
-        // Prefer the full summary over the short description blurb; both become plain text
-        description:
-          (typeof data.summary === 'string' ? stripHtml(data.summary) : '') ||
-          (typeof data.description === 'string' ? stripHtml(data.description) : ''),
+        description: plainTextDescription || '',
         coverArtUrl: data.image || '',
         durationMinutes: data.runtimeLengthMin ? parseInt(data.runtimeLengthMin) : undefined,
         releaseDate: data.releaseDate || undefined,

@@ -17,7 +17,7 @@ vi.mock('@/lib/middleware/auth', () => ({
 }));
 
 vi.mock('@/lib/processors/scan-plex.processor', () => ({
-  processScanPlex: scanPlexMock,
+  processConfiguredLibraryScans: scanPlexMock,
 }));
 
 describe('Admin Plex scan route', () => {
@@ -36,8 +36,7 @@ describe('Admin Plex scan route', () => {
     const payload = await response.json();
 
     expect(payload.success).toBe(true);
-    expect(scanPlexMock).toHaveBeenCalled();
+    expect(scanPlexMock).toHaveBeenCalledWith({ libraryId: undefined, partial: false });
   });
 });
-
 

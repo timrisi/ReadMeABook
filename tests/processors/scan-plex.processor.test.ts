@@ -25,6 +25,7 @@ const thumbnailCacheServiceMock = vi.hoisted(() => ({
 const jobQueueMock = vi.hoisted(() => ({
   addNotificationJob: vi.fn(() => Promise.resolve()),
 }));
+const configuredLibrariesMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/utils/audiobook-matcher', () => ({
   findPlexMatch: vi.fn(),
@@ -55,9 +56,49 @@ vi.mock('@/lib/services/thumbnail-cache.service', () => ({
   getThumbnailCacheService: () => thumbnailCacheServiceMock,
 }));
 
+vi.mock('@/lib/services/audiobookshelf-library-config.service', () => ({
+  listConfiguredAudiobookshelfLibraries: configuredLibrariesMock,
+}));
+
 describe('processScanPlex', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    configuredLibrariesMock.mockResolvedValue([]);
+  });
+
+  it('full-scans every enabled Audiobookshelf library when no library is specified', async () => {
+    configMock.getBackendMode.mockResolvedValue('audiobookshelf');
+    configuredLibrariesMock.mockResolvedValue([
+      { absLibraryId: 'general-abs', enabled: true },
+      { absLibraryId: 'romance-abs', enabled: true },
+      { absLibraryId: 'disabled-abs', enabled: false },
+    ]);
+    libraryServiceMock.getCoverCachingParams.mockResolvedValue({
+      backendBaseUrl: 'http://abs',
+      authToken: 'token',
+      backendMode: 'audiobookshelf',
+    });
+    libraryServiceMock.getLibraryItems
+      .mockResolvedValueOnce([{ id: '1', externalId: 'general-item', title: 'General Book', author: 'Author' }])
+      .mockResolvedValueOnce([{ id: '2', externalId: 'romance-item', title: 'Romance Book', author: 'Author' }]);
+    prismaMock.plexLibrary.findFirst.mockResolvedValue(null);
+    prismaMock.plexLibrary.create
+      .mockResolvedValueOnce({ id: 'db-1', plexGuid: 'general-item' })
+      .mockResolvedValueOnce({ id: 'db-2', plexGuid: 'romance-item' });
+    prismaMock.plexLibrary.findMany.mockResolvedValue([]);
+    prismaMock.audiobook.findMany.mockResolvedValue([]);
+    prismaMock.request.findMany.mockResolvedValue([]);
+    thumbnailCacheServiceMock.cacheLibraryThumbnail.mockResolvedValue(null);
+
+    const { processConfiguredLibraryScans } = await import('@/lib/processors/scan-plex.processor');
+    const result = await processConfiguredLibraryScans({ jobId: 'all-libraries' });
+
+    expect(libraryServiceMock.getLibraryItems).toHaveBeenNthCalledWith(1, 'general-abs');
+    expect(libraryServiceMock.getLibraryItems).toHaveBeenNthCalledWith(2, 'romance-abs');
+    expect(result).toMatchObject({ success: true, libraryCount: 2, totalScanned: 2, newCount: 2 });
+    expect(prismaMock.plexLibrary.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ plexLibraryId: 'romance-abs' }),
+    }));
   });
 
   it('creates and updates library items, matches requests', async () => {
@@ -510,5 +551,4 @@ describe('processScanPlex', () => {
     expect(absApi.triggerABSItemMatch).toHaveBeenCalledWith('abs-fuzzy-1', undefined);
   });
 });
-
 

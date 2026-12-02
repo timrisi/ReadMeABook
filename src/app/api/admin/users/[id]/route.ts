@@ -29,7 +29,7 @@ export async function PUT(
         const bodyResult = await readJsonBody(request);
         if (!bodyResult.ok) return bodyResult.response;
         const body = bodyResult.data;
-        const { role, autoApproveRequests, interactiveSearchAccess, downloadAccess } = body;
+        const { role, autoApproveRequests, interactiveSearchAccess, downloadAccess, allowedAudiobookshelfLibraryIds, defaultAudiobookshelfLibraryId } = body;
 
         // Validate role
         if (!role || (role !== 'user' && role !== 'admin')) {
@@ -61,6 +61,15 @@ export async function PUT(
             { error: 'Invalid downloadAccess. Must be a boolean or null' },
             { status: 400 }
           );
+        }
+        if (allowedAudiobookshelfLibraryIds !== undefined && (!Array.isArray(allowedAudiobookshelfLibraryIds) || allowedAudiobookshelfLibraryIds.some((value: unknown) => typeof value !== 'string'))) {
+          return NextResponse.json({ error: 'allowedAudiobookshelfLibraryIds must be an array of library IDs' }, { status: 400 });
+        }
+        if (defaultAudiobookshelfLibraryId !== undefined && defaultAudiobookshelfLibraryId !== null && typeof defaultAudiobookshelfLibraryId !== 'string') {
+          return NextResponse.json({ error: 'defaultAudiobookshelfLibraryId must be a library ID or null' }, { status: 400 });
+        }
+        if (defaultAudiobookshelfLibraryId && Array.isArray(allowedAudiobookshelfLibraryIds) && allowedAudiobookshelfLibraryIds.length && !allowedAudiobookshelfLibraryIds.includes(defaultAudiobookshelfLibraryId)) {
+          return NextResponse.json({ error: 'Default library must be included in the user allowed libraries' }, { status: 400 });
         }
 
         // Prevent user from demoting themselves
@@ -150,18 +159,25 @@ export async function PUT(
         }
 
         // Update user
-        const updatedUser = await prisma.user.update({
-          where: { id },
-          data: updateData,
-          select: {
-            id: true,
-            plexUsername: true,
-            role: true,
-            autoApproveRequests: true,
-            interactiveSearchAccess: true,
-            downloadAccess: true,
-          },
-        });
+        const libraryPermissionsChanged = allowedAudiobookshelfLibraryIds !== undefined || defaultAudiobookshelfLibraryId !== undefined;
+        const select = {
+          id: true, plexUsername: true, role: true, autoApproveRequests: true,
+          interactiveSearchAccess: true, downloadAccess: true,
+          ...(libraryPermissionsChanged ? { defaultAudiobookshelfLibraryId: true, allowedAudiobookshelfLibraries: { select: { libraryId: true } } } : {}),
+        };
+        const updatedUser = libraryPermissionsChanged ? await prisma.$transaction(async tx => {
+          if (allowedAudiobookshelfLibraryIds !== undefined) {
+            const validCount = await tx.audiobookshelfLibrary.count({ where: { id: { in: allowedAudiobookshelfLibraryIds }, enabled: true } });
+            if (validCount !== allowedAudiobookshelfLibraryIds.length) throw new Error('One or more selected libraries are unavailable');
+            await tx.userAudiobookshelfLibrary.deleteMany({ where: { userId: id } });
+            if (allowedAudiobookshelfLibraryIds.length) await tx.userAudiobookshelfLibrary.createMany({ data: allowedAudiobookshelfLibraryIds.map((libraryId: string) => ({ userId: id, libraryId })) });
+          }
+          return tx.user.update({
+            where: { id },
+            data: { ...updateData, ...(defaultAudiobookshelfLibraryId !== undefined ? { defaultAudiobookshelfLibraryId } : {}) },
+            select,
+          });
+        }) : await prisma.user.update({ where: { id }, data: updateData, select });
 
         return NextResponse.json({ user: updatedUser });
       } catch (error) {

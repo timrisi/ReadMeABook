@@ -12,6 +12,8 @@ import { createRequestReplacing, RE_REQUESTABLE_STATUSES, RequestAlreadyReplaced
 import { getJobQueueService } from '@/lib/services/job-queue.service';
 import { findPlexMatch } from '@/lib/utils/audiobook-matcher';
 import { z } from 'zod';
+import { resolveAudiobookshelfLibrary } from '@/lib/services/audiobookshelf-library-config.service';
+import { getConfigService } from '@/lib/services/config.service';
 import { RequestWithTorrentSchema } from '@/lib/utils/request-with-torrent-body';
 import { errorForLog, zodIssueDetails } from '@/lib/utils/zod-validation';
 import { RMABLogger } from '@/lib/utils/logger';
@@ -55,7 +57,7 @@ export async function POST(request: NextRequest) {
       const bodyResult = await readJsonBody(req);
       if (!bodyResult.ok) return bodyResult.response;
       const body = bodyResult.data;
-      const { audiobook, torrent: pickedTorrent, explicit: explicitSent } = RequestWithTorrentSchema.parse(body);
+      const { audiobook, torrent: pickedTorrent, explicit: explicitSent, libraryId } = RequestWithTorrentSchema.parse(body);
       const explicit = explicitSent === true && (await isExplicitMarkOn()); // ignored while the setting is off (#542)
 
       // Only magnet links or Prowlarr download links may be fetched on the user's behalf
@@ -232,6 +234,9 @@ export async function POST(request: NextRequest) {
 
       // Create the request; replacing a failed one keeps its blocklist and search terms.
       // Null when another re-request replaced it first (nothing created).
+      const selectedLibrary = await getConfigService().getBackendMode() === 'audiobookshelf'
+        ? await resolveAudiobookshelfLibrary(req.user.id, libraryId)
+        : null;
       const createRequest = async (status: string, extra: { selectedTorrent?: any } = {}) => {
         try {
           return await createRequestReplacing(
@@ -241,6 +246,7 @@ export async function POST(request: NextRequest) {
                 audiobookId: audiobookRecord!.id,
                 status,
                 type: 'audiobook', // Explicit type for user-created requests
+                audiobookshelfLibraryId: selectedLibrary?.id || null,
                 progress: 0,
                 // Only an admin clears a mark (#542): a re-request can add one, never drop one
                 explicit: explicit === true || existingRequest?.explicit === true,

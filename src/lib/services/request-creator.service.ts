@@ -20,6 +20,8 @@ import { isLibraryCoverSource, sanitizeCoverArtUrl } from '@/lib/utils/cover-art
 import { createRequestReplacing, RE_REQUESTABLE_STATUSES, RequestAlreadyReplacedError } from '@/lib/services/request-rerequest';
 import { decideAutoReRequest, removedFromLibrarySkip, type AutoReRequestGo } from '@/lib/services/auto-rerequest';
 import { coverForRequestedBook, detailsForNewBook, lookedUpTitleAuthorUpdates, lookUpBookDetails, type BookDetailsSource } from '@/lib/services/request-book-details';
+import { getConfigService } from '@/lib/services/config.service';
+import { resolveAudiobookshelfLibrary } from '@/lib/services/audiobookshelf-library-config.service';
 
 const logger = RMABLogger.create('RequestCreator');
 
@@ -43,6 +45,8 @@ export interface CreateRequestOptions {
   automatic?: boolean;
   /** Mark the request Explicit (#542); a re-request keeps the replaced request's mark either way */
   explicit?: boolean;
+  /** Internal ReadMeABook library mapping ID. Omitted preserves single-library behavior. */
+  audiobookshelfLibraryId?: string | null;
 }
 
 export type CreateRequestResult =
@@ -58,7 +62,7 @@ export async function createRequestForUser(
   audiobook: CreateRequestInput,
   options: CreateRequestOptions = {}
 ): Promise<CreateRequestResult> {
-  const { skipAutoSearch = false, bypassIgnore = false, automatic = false } = options;
+  const { skipAutoSearch = false, bypassIgnore = false, automatic = false, audiobookshelfLibraryId } = options;
 
   // Check for existing active request (downloaded/available) for this ASIN
   const existingActiveRequest = await prisma.request.findFirst({
@@ -261,6 +265,13 @@ export async function createRequestForUser(
     return { success: false, reason: 'user_not_found', message: 'User not found' };
   }
 
+  let selectedLibraryId: string | null = null;
+  const configService = getConfigService();
+  if (typeof configService.getBackendMode === 'function' && await configService.getBackendMode() === 'audiobookshelf') {
+    const selectedLibrary = await resolveAudiobookshelfLibrary(userId, audiobookshelfLibraryId);
+    selectedLibraryId = selectedLibrary.id;
+  }
+
   if (user.role === 'admin') {
     needsApproval = false;
   } else {
@@ -305,6 +316,7 @@ export async function createRequestForUser(
           type: 'audiobook',
           progress: 0,
           releaseDate,
+          audiobookshelfLibraryId: selectedLibraryId,
           // Only an admin clears a mark (#542): a re-request can add one, never drop one
           explicit: options.explicit === true || replacesRequest?.explicit === true,
           ...(replacesRequest?.customSearchTerms && { customSearchTerms: replacesRequest.customSearchTerms }),

@@ -1554,6 +1554,15 @@ describe('AudibleService', () => {
       expect(details?.primaryGenres).toEqual(expected);
     });
 
+    it('keeps the longer description when the Audnexus summary is truncated', async () => {
+      axiosMock.get.mockResolvedValueOnce({ data: {
+        title: 'Audnexus Book', seriesPrimary: { name: 'Some Series' },
+        summary: 'Short summary.', description: '<p>First paragraph.</p><p>Second paragraph with all the details.</p>',
+      } });
+      const details = await new AudibleService().getAudiobookDetails('B000SUMMRY');
+      expect(details?.description).toBe('First paragraph.\n\nSecond paragraph with all the details.');
+    });
+
     it('prefers the full Audnexus summary over the short description, as plain text with paragraphs', async () => {
       axiosMock.get.mockResolvedValueOnce({
         data: {

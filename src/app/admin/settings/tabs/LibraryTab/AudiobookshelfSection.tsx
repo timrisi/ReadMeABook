@@ -10,6 +10,9 @@ import { AUDIBLE_REGIONS } from '@/lib/types/audible';
 import { AudibleLanguageFilterOption } from './AudibleLanguageFilterOption';
 import { RequesterTagOption } from './RequesterTagOption';
 import { ExplicitMarkOption } from './ExplicitMarkOption';
+import useSWR from 'swr';
+import { fetchWithAuth } from '@/lib/utils/api';
+import { useState } from 'react';
 
 interface AudiobookshelfSectionProps {
   settings: Settings;
@@ -30,6 +33,35 @@ export function AudiobookshelfSection({
   testResult,
   onTestConnection,
 }: AudiobookshelfSectionProps) {
+  const { data: configuredData, mutate: refreshConfigured } = useSWR(
+    '/api/admin/settings/audiobookshelf/configured-libraries',
+    (url: string) => fetchWithAuth(url).then(response => response.json())
+  );
+  const configuredLibraries = configuredData?.libraries || [];
+  const [addingLibraryId, setAddingLibraryId] = useState('');
+  const [destinationPath, setDestinationPath] = useState('');
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+
+  const addLibrary = async () => {
+    const discovered = libraries.find(library => library.id === addingLibraryId);
+    if (!discovered || !destinationPath) return;
+    setLibraryError(null);
+    const response = await fetchWithAuth('/api/admin/settings/audiobookshelf/configured-libraries', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: discovered.name, absLibraryId: discovered.id, destinationPath, triggerScanAfterImport: false }),
+    });
+    const data = await response.json();
+    if (!response.ok) return setLibraryError(data.error || 'Failed to add library');
+    setAddingLibraryId(''); setDestinationPath(''); await refreshConfigured();
+  };
+
+  const updateLibrary = async (id: string, changes: Record<string, unknown>) => {
+    const response = await fetchWithAuth(`/api/admin/settings/audiobookshelf/configured-libraries/${id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+    });
+    if (!response.ok) setLibraryError((await response.json()).error || 'Failed to update library');
+    else await refreshConfigured();
+  };
   const handleServerUrlChange = (serverUrl: string) => {
     onChange({
       ...settings,
@@ -206,6 +238,30 @@ export function AudiobookshelfSection({
       <RequesterTagOption settings={settings} onChange={onChange} />
 
       <ExplicitMarkOption settings={settings} onChange={onChange} />
+      <div className="border-t border-gray-200 dark:border-gray-700 pt-6 space-y-4">
+        <div>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Additional libraries</h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Optional. With none added, ReadMeABook continues using the single library and media path above.</p>
+        </div>
+        {configuredLibraries.length > 1 && configuredLibraries.map((library: any) => (
+          <div key={library.id} className="p-3 border border-gray-200 dark:border-gray-700 rounded-lg space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div><div className="font-medium">{library.displayName}</div><div className="text-xs text-gray-500">{library.destinationPath}</div></div>
+              <label className="text-sm flex items-center gap-2"><input type="radio" name="abs-default" checked={library.isDefault} onChange={() => updateLibrary(library.id, { isDefault: true })} /> Default</label>
+            </div>
+            <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={library.triggerScanAfterImport} onChange={event => updateLibrary(library.id, { triggerScanAfterImport: event.target.checked })} /> Trigger scan after import</label>
+          </div>
+        ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select value={addingLibraryId} onChange={event => setAddingLibraryId(event.target.value)} className="px-3 py-2 border rounded-lg dark:bg-gray-800 dark:border-gray-600">
+            <option value="">Select ABS library…</option>
+            {libraries.filter(library => !configuredLibraries.some((configured: any) => configured.absLibraryId === library.id)).map(library => <option key={library.id} value={library.id}>{library.name}</option>)}
+          </select>
+          <Input value={destinationPath} onChange={event => setDestinationPath(event.target.value)} placeholder="Container path, e.g. /media/kids" />
+        </div>
+        <Button variant="outline" onClick={addLibrary} disabled={!addingLibraryId || !destinationPath}>Add library</Button>
+        {libraryError && <p className="text-sm text-red-600">{libraryError}</p>}
+      </div>
 
       {/* Audible Region Selection */}
       <div className="border-t border-gray-200 dark:border-gray-700 pt-6 space-y-2">

@@ -59,6 +59,7 @@ interface InteractiveTorrentSearchModalProps {
   onConfirm?: (torrent: TorrentResult) => Promise<void>; // Optional - overrides default confirm handler
   explicit?: boolean; // Optional - new request from the details modal is marked Explicit (#542)
   beforeSelect?: () => Promise<void>; // Optional - runs before select-torrent on an existing request; a throw stops the pick and shows its message (#542)
+  libraryId?: string | null;
 }
 
 // Format relative time from publish date
@@ -115,6 +116,7 @@ export function InteractiveTorrentSearchModal({
   onConfirm,
   explicit,
   beforeSelect,
+  libraryId,
 }: InteractiveTorrentSearchModalProps) {
   // Hooks for existing audiobook request flow
   const { searchTorrents: searchByRequestId, isLoading: isSearchingByRequest, error: searchByRequestError, searchFailures: byRequestFailures } = useInteractiveSearch();
@@ -338,7 +340,7 @@ export function InteractiveTorrentSearchModal({
         await selectTorrent(requestId, confirmTorrent);
       } else {
         if (!fullAudiobook) throw new Error('Audiobook data required to create request');
-        await requestWithTorrent(fullAudiobook, confirmTorrent, { explicit });
+        await requestWithTorrent(fullAudiobook, confirmTorrent, { explicit, libraryId });
       }
       onSuccess?.(outcome);
       setConfirmTorrent(null);

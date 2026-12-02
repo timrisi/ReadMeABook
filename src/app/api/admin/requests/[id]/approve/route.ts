@@ -29,6 +29,7 @@ function formatReleaseDay(releaseDate: Date | null): string {
 const ApprovalActionSchema = z.object({
   action: z.enum(['approve', 'deny']),
   selectedTorrent: z.any().optional(),
+  libraryId: z.string().uuid().optional(),
 });
 
 /**
@@ -55,7 +56,7 @@ export async function POST(
         const body = bodyResult.data;
 
         // Validate action and optional admin-selected torrent
-        const { action, selectedTorrent: adminSelectedTorrent } = ApprovalActionSchema.parse(body);
+        const { action, selectedTorrent: adminSelectedTorrent, libraryId } = ApprovalActionSchema.parse(body);
 
         // Fetch the request; a deleted request answers 404
         const existingRequest = await prisma.request.findFirst({
@@ -92,6 +93,12 @@ export async function POST(
 
         // Update request based on action
         if (action === 'approve') {
+          if (libraryId) {
+            const target = await prisma.audiobookshelfLibrary.findFirst({ where: { id: libraryId, enabled: true } });
+            if (!target) return NextResponse.json({ error: 'InvalidLibrary', message: 'Selected library is unavailable' }, { status: 400 });
+            await prisma.request.update({ where: { id }, data: { audiobookshelfLibraryId: libraryId } });
+            existingRequest.audiobookshelfLibraryId = libraryId;
+          }
           const jobQueue = getJobQueueService();
           const isEbookRequest = existingRequest.type === 'ebook';
 

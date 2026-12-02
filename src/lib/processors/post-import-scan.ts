@@ -39,7 +39,8 @@ async function resolveScanLibraryId(
  */
 export async function triggerScanAfterImport(
   kind: ImportedMediaKind,
-  logger: RMABLogger
+  logger: RMABLogger,
+  destination?: { absLibraryId: string; triggerScanAfterImport: boolean }
 ): Promise<void> {
   const configService = getConfigService();
   const backendMode = await configService.getBackendMode();
@@ -47,13 +48,15 @@ export async function triggerScanAfterImport(
     ? 'audiobookshelf.trigger_scan_after_import'
     : 'plex.trigger_scan_after_import';
 
-  if (await configService.get(configKey) !== 'true') {
+  const selectedDestination = backendMode === 'audiobookshelf' && kind === 'audiobook' ? destination : undefined;
+  const enabled = selectedDestination ? selectedDestination.triggerScanAfterImport : await configService.get(configKey) === 'true';
+  if (!enabled) {
     logger.info(`${backendMode} filesystem scan trigger disabled (relying on filesystem watcher)`);
     return;
   }
 
   try {
-    const libraryId = await resolveScanLibraryId(backendMode, kind);
+    const libraryId = selectedDestination?.absLibraryId ?? await resolveScanLibraryId(backendMode, kind);
     if (!libraryId) {
       logger.warn(`Library ID not configured for ${backendMode}, skipping ${kind} scan`);
       return;

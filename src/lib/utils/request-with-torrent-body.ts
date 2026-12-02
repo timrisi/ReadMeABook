@@ -36,4 +36,5 @@ export const RequestWithTorrentSchema = z.object({
   }),
   /** Mark the request Explicit (#542); a re-request keeps the replaced request's mark either way */
   explicit: z.boolean().optional(),
+  libraryId: z.string().uuid().nullable().optional(),
 });

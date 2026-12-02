@@ -36,6 +36,7 @@ import { preferredEbookFile } from '../utils/import-inventory';
 import { findEbookOnDisk } from '../utils/ebook-on-disk';
 import { recordEbookPlacement } from '../utils/ebook-placement';
 import { relinkParentlessEbookRequest } from '../services/request-delete-children';
+import { resolveRequestAudiobookshelfLibrary } from '../services/audiobookshelf-library-config.service';
 
 /**
  * Process organize files job
@@ -205,7 +206,11 @@ export async function processOrganizeFiles(payload: OrganizeFilesPayload): Promi
     tagDetailsPending.catch(() => undefined);
 
     // Get file organizer (reads media_dir from database config)
-    const organizer = await getFileOrganizer();
+    const configService = getConfigService();
+    const targetAbsLibrary = await configService.getBackendMode() === 'audiobookshelf'
+      ? await resolveRequestAudiobookshelfLibrary(requestId, request)
+      : null;
+    const organizer = await getFileOrganizer(targetAbsLibrary?.destinationPath);
 
     // Byte-compare existing library files only when a delete will depend on it
     const compareExisting = await deleteMayFollow(requestId, downloadPath, downloadHistoryId, cleanupSource);
@@ -360,9 +365,7 @@ export async function processOrganizeFiles(payload: OrganizeFilesPayload): Promi
     await createEbookRequestIfEnabled(requestId, audiobook, request.userId, result.targetPath, logger);
 
     // Trigger filesystem scan if enabled (Plex or Audiobookshelf)
-    await triggerScanAfterImport('audiobook', logger);
-
-    const configService = getConfigService();
+    await triggerScanAfterImport('audiobook', logger, targetAbsLibrary ?? undefined);
 
     // Cleanup downloads if configured (uses IDownloadClient.postProcess for client-specific cleanup)
     await cleanupDownloadAfterOrganize({

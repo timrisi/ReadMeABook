@@ -1118,8 +1118,8 @@ export class FileOrganizer {
  * Get FileOrganizer instance configured from database settings
  * Reads media_dir, file_chmod, dir_chmod from database configuration
  */
-export async function getFileOrganizer(): Promise<FileOrganizer> {
-  const mediaDir = await getMediaDir();
+export async function getFileOrganizer(destinationOverride?: string): Promise<FileOrganizer> {
+  const mediaDir = destinationOverride || await getMediaDir();
   const tempDir = process.env.TEMP_DIR || '/tmp/readmeabook';
 
   // Read file/directory permission settings

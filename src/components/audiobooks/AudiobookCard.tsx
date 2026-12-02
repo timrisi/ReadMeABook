@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Audiobook } from '@/lib/hooks/useAudiobooks';
 import { bookDisplayState } from '@/lib/constants/request-statuses';
 import { statusLabel } from '@/components/requests/StatusBadge';
+import { LibrarySelectorModal, useRequestLibraries } from './LibrarySelectorModal';
 
 interface AudiobookCardProps {
   audiobook: Audiobook;
@@ -51,6 +52,8 @@ export function AudiobookCard({
   const [showModal, setShowModal] = useState(false);
   const [localRequestStatus, setLocalRequestStatus] = useState<string | undefined>(undefined);
   const [localIsIgnored, setLocalIsIgnored] = useState<boolean | undefined>(undefined);
+  const [showLibrarySelector, setShowLibrarySelector] = useState(false);
+  const { libraries, defaultLibraryId, multiple } = useRequestLibraries();
 
   // Build a display-only audiobook with local overrides
   const displayAudiobook = localRequestStatus !== undefined
@@ -58,6 +61,21 @@ export function AudiobookCard({
     : audiobook;
   const status = getStatusConfig(displayAudiobook);
   const isIgnored = localIsIgnored !== undefined ? localIsIgnored : audiobook.isIgnored;
+
+  const submitRequest = async (libraryId?: string | null) => {
+    try {
+      if (libraryId === undefined) await createRequest(audiobook);
+      else await createRequest(audiobook, { libraryId });
+      setLocalRequestStatus('pending');
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 2500);
+      onRequestSuccess?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create request');
+      setTimeout(() => setError(null), 4000);
+      throw err;
+    }
+  };
 
   const handleRequest = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -67,16 +85,8 @@ export function AudiobookCard({
       return;
     }
 
-    try {
-      await createRequest(audiobook);
-      setLocalRequestStatus('pending');
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 2500);
-      onRequestSuccess?.();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create request');
-      setTimeout(() => setError(null), 4000);
-    }
+    if (multiple) { setShowLibrarySelector(true); return; }
+    await submitRequest().catch(() => {});
   };
 
   // Determine if we can request this book
@@ -232,6 +242,7 @@ export function AudiobookCard({
         requestedByUserId={audiobook.requestedByUserId}
         hasReportedIssue={audiobook.hasReportedIssue}
       />
+      <LibrarySelectorModal isOpen={showLibrarySelector} onClose={() => setShowLibrarySelector(false)} libraries={libraries} defaultLibraryId={defaultLibraryId} onSelect={submitRequest} />
     </>
   );
 }

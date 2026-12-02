@@ -19,6 +19,11 @@ services:
       # Downloads and media directories
       - ./downloads:/downloads
       - ./media:/media
+      # Optional multi-library mounts (replace host paths as needed):
+      # - /path/to/general:/media/general
+      # - /path/to/kids:/media/kids
+      # - /path/to/romance:/media/romance
+      # - /path/to/zeke:/media/zeke
 
       # Book Drop: optional folder for Manual Import (Admin → audiobook → Manual Import)
       # Map any host folder here and it will appear as a browsable root in the file picker.

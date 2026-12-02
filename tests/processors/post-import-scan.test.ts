@@ -88,6 +88,14 @@ describe('triggerScanAfterImport', () => {
     expect(libraryServiceMock.triggerLibraryScan).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])('uses the selected audiobook destination and its scan toggle (%s)', async (enabled) => {
+    config('audiobookshelf', { ...absEnabled, 'audiobookshelf.trigger_scan_after_import': String(!enabled) });
+    const { triggerScanAfterImport } = await import('@/lib/processors/post-import-scan');
+    await triggerScanAfterImport('audiobook', logger, { absLibraryId: 'abs-kids', triggerScanAfterImport: enabled });
+    if (enabled) expect(libraryServiceMock.triggerLibraryScan).toHaveBeenCalledWith('abs-kids');
+    else expect(libraryServiceMock.triggerLibraryScan).not.toHaveBeenCalled();
+  });
+
   it('no scan and a warning when no library is configured', async () => {
     config('audiobookshelf', { 'audiobookshelf.trigger_scan_after_import': 'true' });
 

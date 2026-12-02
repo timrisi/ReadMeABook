@@ -86,6 +86,11 @@ model User {
   watchedAuthors          WatchedAuthor[]
   homeSections            UserHomeSection[]
   ignoredAudiobooks       IgnoredAudiobook[]
+  allowedAudiobookshelfLibraries UserAudiobookshelfLibrary[]
+
+  // Optional per-user destination. Null resolves to the global default.
+  defaultAudiobookshelfLibraryId String? @map("default_audiobookshelf_library_id")
+  defaultAudiobookshelfLibrary AudiobookshelfLibrary? @relation("UserDefaultAudiobookshelfLibrary", fields: [defaultAudiobookshelfLibraryId], references: [id], onDelete: SetNull)
 
   @@index([plexId])
   @@index([role])
@@ -272,6 +277,10 @@ model Request {
   // turns on the ABS item's Explicit flag (never off). Kept by a re-request and a reported-issue Replace.
   explicit         Boolean   @default(false)
 
+  // Target ABS library selected when the request was created. Null is retained
+  // for legacy requests and resolves to the configured default library.
+  audiobookshelfLibraryId String? @map("audiobookshelf_library_id")
+
   // Soft delete support
   deletedAt DateTime? @map("deleted_at")
   deletedBy String?   @map("deleted_by") // Admin user ID
@@ -284,6 +293,7 @@ model Request {
   parentRequest   Request?          @relation("EbookParent", fields: [parentRequestId], references: [id], onDelete: SetNull)
   childRequests   Request[]         @relation("EbookParent")
   blockedReleases BlockedRelease[]
+  audiobookshelfLibrary AudiobookshelfLibrary? @relation(fields: [audiobookshelfLibraryId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([audiobookId])
@@ -292,7 +302,44 @@ model Request {
   @@index([deletedAt])
   @@index([type])
   @@index([parentRequestId])
+  @@index([audiobookshelfLibraryId])
   @@map("requests")
+}
+
+// Additional ABS library mappings. The existing audiobookshelf.library_id and
+// media_dir configuration remains the implicit/default mapping until this table
+// is populated, preserving single-library installs without extra setup.
+model AudiobookshelfLibrary {
+  id                     String   @id @default(uuid())
+  displayName            String   @map("display_name")
+  absLibraryId           String   @unique @map("abs_library_id")
+  destinationPath        String   @map("destination_path") @db.Text
+  isDefault              Boolean  @default(false) @map("is_default")
+  triggerScanAfterImport Boolean  @default(false) @map("trigger_scan_after_import")
+  enabled                Boolean  @default(true)
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  requests       Request[]
+  allowedUsers   UserAudiobookshelfLibrary[]
+  defaultForUsers User[] @relation("UserDefaultAudiobookshelfLibrary")
+
+  @@index([enabled])
+  @@index([isDefault])
+  @@map("audiobookshelf_libraries")
+}
+
+// No rows for a user means unrestricted access (backward-compatible default).
+model UserAudiobookshelfLibrary {
+  userId    String @map("user_id")
+  libraryId String @map("library_id")
+
+  user    User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  library AudiobookshelfLibrary @relation(fields: [libraryId], references: [id], onDelete: Cascade)
+
+  @@id([userId, libraryId])
+  @@index([libraryId])
+  @@map("user_audiobookshelf_libraries")
 }
 
 // ============================================================================

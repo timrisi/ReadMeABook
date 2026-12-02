@@ -19,6 +19,7 @@ PostgreSQL database storing users, audiobooks, requests, downloads, configuratio
     - `null` = Use global setting (Configuration.auto_approve_requests)
     - `true` = Always auto-approve this user's requests
     - `false` = Always require admin approval for this user's requests
+- `default_audiobookshelf_library_id` (FK, nullable) - Per-user ABS destination default
 - **BookDate per-user preferences:**
   - `bookdate_library_scope` ('full'|'rated', default 'full') - Library scope for recommendations
   - `bookdate_custom_prompt` (text, optional, max 1000 chars) - Custom preferences for AI
@@ -74,6 +75,7 @@ PostgreSQL database storing users, audiobooks, requests, downloads, configuratio
 - `release_date` (Date, nullable) - Book release date snapshot from Audnexus at request creation; used by skip-unreleased-auto-search gate (creation and admin approve read the setting through `shouldWaitForRelease`, `src/lib/services/release-gate.ts`)
 - `progress` (0-100), `priority`, `error_message`
   - **`progress` while `processing` (#216):** 100, except 0-99 while the chapter merge's ffmpeg runs; back to 100 the moment it exits. Every write that sets status `processing` must also set `progress: 100` (9 writers; `tests/constants/processing-progress-invariant.test.ts` checks `src/`), or the card reads "Merging chapters N%". The download processors' progress-only writes (monitor, direct download) are `updateMany` filtered to `status: 'downloading'`, so a late one never lands on a processing row (`tests/processors/*.late-progress.test.ts`). Contract comment: `requestPhase` in `src/lib/constants/request-statuses.ts`. See [chapter-merging.md](../features/chapter-merging.md#merge-progress-216)
+- `audiobookshelf_library_id` (FK, nullable) - Request-time ABS destination; legacy null uses the configured default
 - `search_attempts`, `download_attempts`, `import_attempts`, `max_import_retries` (default 5)
 - `auto_rerequest_count` (Int, default 0) - Automatic re-requests after a failure with no new block (shelf sync / watched lists backoff step); user requests and retries reset it to 0. See [release-blocklist.md](../admin-features/release-blocklist.md#automatic-re-requests-409)
 - `last_search_at`, `last_import_at`, `created_at`, `updated_at`, `completed_at`
@@ -83,6 +85,15 @@ PostgreSQL database storing users, audiobooks, requests, downloads, configuratio
 - `explicit` (Boolean, NOT NULL, default false, no index; #542) - Marked Explicit: set by the requester or an admin (`POST /api/requests`, request-with-torrent, `PUT /api/requests/[id]/explicit`), cleared only by an admin. Kept by a re-request and a reported-issue Replace. In ABS mode the per-run item step turns on the ABS item's Explicit flag (never off). Returned in the owner detail select and admin request rows. Additive `db push` (`ADD COLUMN "explicit" BOOLEAN NOT NULL DEFAULT false`, existing rows false); a downgrade drops it. See [explicit-flag.md](../features/explicit-flag.md)
 - Unique: `(user_id, audiobook_id)`
 - Indexes: `user_id`, `audiobook_id`, `status`, `created_at DESC`
+
+### Audiobookshelf_Libraries
+- `id`, `display_name`, `abs_library_id` (unique), `destination_path`
+- `is_default`, `enabled`, `trigger_scan_after_import`, timestamps
+- Created only when optional multi-library support is configured; otherwise the legacy configuration remains implicit
+
+### User_Audiobookshelf_Libraries
+- Composite PK: `(user_id, library_id)`
+- No rows for a user means unrestricted access; explicit rows restrict selectable destinations
 
 ### Download_History
 - `id` (UUID PK), `request_id` (FK), `indexer_name`, `torrent_name`, `torrent_hash`

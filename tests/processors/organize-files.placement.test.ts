@@ -75,7 +75,7 @@ describe('processOrganizeFiles: File placement and metadata.opf', () => {
     prismaMock.configuration.deleteMany.mockResolvedValue({ count: 0 });
     prismaMock.downloadHistory.findFirst.mockResolvedValue(null);
     configMock.getBackendMode.mockResolvedValue('audiobookshelf');
-    configMock.get.mockResolvedValue(null);
+    configMock.get.mockImplementation(async (key: string) => key === 'audiobookshelf.library_id' ? 'abs-library' : null);
   });
 
   it('absent settings are today\'s behaviour: copy, tags per the tagging key, no OPF, no backend read', async () => {

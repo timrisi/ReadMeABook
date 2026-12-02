@@ -35,6 +35,8 @@ const createModelMock = (): PrismaModelMock => ({
 
 export const createPrismaMock = () => ({
   configuration: createModelMock(),
+  audiobookshelfLibrary: { ...createModelMock(), findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
+  userAudiobookshelfLibrary: createModelMock(),
   user: createModelMock(),
   request: createModelMock(),
   audiobook: createModelMock(),

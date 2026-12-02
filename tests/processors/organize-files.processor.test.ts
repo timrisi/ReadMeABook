@@ -138,7 +138,7 @@ describe('processOrganizeFiles', () => {
     prismaMock.audiobook.update.mockResolvedValue({});
     prismaMock.request.update.mockResolvedValue({});
     configMock.getBackendMode.mockResolvedValue('plex');
-    configMock.get.mockResolvedValue(null);
+    configMock.get.mockImplementation(async (key: string) => key === 'audiobookshelf.library_id' ? 'abs-library' : null);
     // The merge's first write is slow: the 100 queues behind it and settle waits for both
     let releaseFirst!: () => void;
     prismaMock.request.updateMany.mockImplementation(async (args: { where: { status?: unknown }; data: { progress?: number } }) => {
@@ -370,7 +370,7 @@ describe('processOrganizeFiles', () => {
       releaseKey: 'book by author [m4b]',
       createdAt: new Date(),
     });
-    configMock.get.mockResolvedValue(null);
+    configMock.get.mockImplementation(async (key: string) => key === 'audiobookshelf.library_id' ? 'abs-library' : null);
 
     const { processOrganizeFiles } = await import('@/lib/processors/organize-files.processor');
     const result = await processOrganizeFiles({
@@ -436,7 +436,7 @@ describe('processOrganizeFiles', () => {
       audiobook: { title: 'Book', author: 'Author' },
       user: { plexUsername: 'user' },
     });
-    configMock.get.mockResolvedValue(null);
+    configMock.get.mockImplementation(async (key: string) => key === 'audiobookshelf.library_id' ? 'abs-library' : null);
 
     const { processOrganizeFiles } = await import('@/lib/processors/organize-files.processor');
 
@@ -857,7 +857,7 @@ describe('processOrganizeFiles', () => {
       });
       prismaMock.audiobook.update.mockResolvedValue({});
       configMock.getBackendMode.mockResolvedValue('audiobookshelf');
-      configMock.get.mockResolvedValue(null);
+      configMock.get.mockImplementation(async (key: string) => key === 'audiobookshelf.library_id' ? 'abs-library' : null);
     }
 
     function taggingEnabled(enabled: boolean) {
